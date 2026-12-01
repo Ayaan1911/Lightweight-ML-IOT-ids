@@ -115,8 +115,8 @@ docker build -t iot-bench . ; .venv\Scripts\python -m optimization.bench_docker 
 | Table X | reduced tree models against their baselines | `results/reduced_vs_original_docker.csv`; XGBoost binary rows after the ranking correction in `results/table_x_xgb_binary_new.md` |
 | Table XI | MLP variants against the Keras baseline | `results/reduced_vs_original_docker.csv` (MLP rows) |
 | Table XII | validation-chosen operating points of the binary baselines | `diagnostics/threshold/operating_points.csv` (thresholds in `diagnostics/threshold/thresholds.csv`) |
-| Table XIII | test macro F1 of the baseline and every search method | `results/optimization/optimization_metrics.csv` |
-| Table XIV | validation-selected metaheuristic winner of each model and task | `results/optimization/search_summary.csv` (one row per search run, with `val_macro_f1_full` and the chosen hyperparameters) |
+| Table XIII | test macro F1 of the baseline and every search method | `results/optimization/optimization_metrics.csv` (built by `optimization/tables.py`) |
+| Table XIV | validation-selected metaheuristic winner of each model and task | `results/optimization/optimization_metrics.csv` (test macro F1 of each winner and its change against the baseline), `results/optimization/optimization_resources.csv` (size, latency, throughput and peak memory), and `results/optimization/search_summary.csv` (the validation macro F1 that selected each winner; built by `optimization/tables.py`) |
 | Fig. 2 | test macro F1 against median latency, binary, Docker | `figures/pareto_docker_binary_latency.png` (written by `src/tables.py`) |
 | Fig. 3 | confusion matrix of the 8-class XGBoost baseline | `figures/cm_xgb_multi.png` (values in `results/cm_xgb_multi.csv`) |
 | Fig. 4 | FPR against attack recall on validation | `diagnostics/fpr_vs_recall.png` (written by `diagnostics/run_diagnostics.py`) |
