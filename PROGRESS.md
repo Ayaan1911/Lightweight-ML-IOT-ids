@@ -17,7 +17,7 @@ Windows 11 Home, Intel i5-12500H (12 cores / 16 threads), 15.6 GB RAM, D: ~62 GB
 19. README.
 
 ## Headline results (Docker, test)
-Binary macro F1: XGBoost 0.819, RF 0.802, DT 0.785, MLP 0.780. 8-class: XGBoost 0.755, RF 0.740, MLP 0.710, DT 0.708. Multiclass RF baseline (1.4 GB) is OOM at 1 GB. `xgb_binary_mod`: -0.7 pt F1, 0.14x size, 0.27x latency. `rf_binary_mod`: -1.1 pt, 0.023x size. MLP: pruning and distillation gave no benefit; the int8/TFLite speed-up is mostly a runtime effect (float32 TFLite control).
+Binary macro F1: XGBoost 0.819, RF 0.802, DT 0.785, MLP 0.780. 8-class: XGBoost 0.755, RF 0.740, MLP 0.710, DT 0.708. Multiclass RF baseline (1.4 GB) is OOM at 1 GB. `xgb_binary_mod`: -0.7 pt F1, 0.14x size, 0.23x latency (after the XGBoost ranking correction, ERRATA.md). `rf_binary_mod`: -1.1 pt, 0.023x size. MLP: pruning and distillation gave no benefit; the int8/TFLite speed-up is mostly a runtime effect (float32 TFLite control).
 
 ## Deviations from the synopsis / task
 * Docker Desktop is not a Raspberry Pi 4 (x86 laptop VM). No Pi run.

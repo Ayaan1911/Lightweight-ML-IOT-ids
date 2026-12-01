@@ -4,7 +4,7 @@ All numbers are read from files in `results/`; the notebook `iot_ids.ipynb` show
 
 ## 1. Setup
 * Data: CICIoT2023 `MERGED_CSV` (63 files, 39 features + `Label`). Stratified sample of ~1.06 M rows (`results/sampling_counts.csv`; rule in the notebook: labels with <30,000 rows kept whole, the others proportional to size with a 10,000 floor). After cleaning (`results/cleaning_log.md`): 758,914 rows, 8 classes (`results/clean_class_counts.csv`).
-* One 70/15/15 split stratified on the 8-class label, seed 42, shared by all models (`data_processed/split.npz`, `results/split_note.txt`). Scaler fitted on train only. Tuning on validation only; every frozen model scored once on test (`test_access.log`).
+* One 70/15/15 split stratified on the 8-class label, seed 42, shared by all models (`data_processed/split.npz`, `results/split_note.txt`). Scaler fitted on train only. Tuning on validation only; every frozen model scored once on test (`test_access.log`), except the four ids re-scored after the XGBoost ranking correction (`ERRATA.md`).
 * Models: Decision Tree, Random Forest, XGBoost, MLP (Keras), binary and 8-class (`results/baseline_config.json`). Metrics: `results/metrics_*.json`; predictions `results/pred_*.npz`; confusion matrices `results/cm_*.csv` and `figures/cm_*.png`.
 * Official benchmark: **Docker, one container per model, `--cpus=1 --memory=1g` (no swap)**, models and the 20,000-row input mounted read-only (`results/benchmark_docker.csv`). Secondary: **native, not Docker-limited**, pinned to one logical CPU (`results/benchmark_native.csv`). Both: 1 thread everywhere, 200 warm-ups, 10,000 batch-1 predictions, >=25 batch-1024 repeats (median).
 * Host: Windows 11, Intel i5-12500H (12 cores / 16 threads), 15.6 GB RAM, Docker Desktop VM (16 CPUs, 7.6 GiB); Python 3.11.9, TensorFlow 2.21, scikit-learn 1.9.1, XGBoost 3.2.0.
@@ -26,7 +26,7 @@ Moderate = smallest variant within 1 pt of the baseline *validation* macro F1; a
 |---|---|---|---|---|
 | dt_binary_mod (= agg) | -1.0 pt | 0.005x | 0.59x | 1.19x |
 | rf_binary_mod / agg | -1.1 / -1.4 pt | 0.023x / 0.009x | 0.28x / 0.14x | 6.2x / 12.6x |
-| xgb_binary_mod / agg | -0.7 / -3.0 pt | 0.14x / 0.036x | 0.27x / 0.20x | 4.2x / 12.2x |
+| xgb_binary_mod / agg | -0.7 / -2.7 pt | 0.14x / 0.039x | 0.23x / 0.21x | 4.4x / 11.4x |
 | dt_multi_mod (= agg) | -0.2 pt | 0.24x | 0.60x | 1.24x |
 | rf_multi_mod / agg | -0.5 / -1.6 pt | fit in 1 GB (baseline OOM) | no baseline to compare | no baseline to compare |
 | xgb_multi_mod / agg | -1.0 / -2.9 pt | 0.27x / 0.074x | 0.24x / 0.08x | 6.0x / 9.1x |
@@ -51,7 +51,7 @@ Tree models are stable (std <= 0.0015; XGBoost `hist` is deterministic here, std
 Models with a single seed only: aggressive tree variants, pruned MLPs, the float32 TFLite control and the distilled+int8 models.
 
 ## 5. Verification
-`verify.py` checks: split disjointness, sizes and class proportions; no identical feature rows across splits; scaler statistics; exactly one test access per model and model files frozen before it; metrics recomputed from saved predictions to 1e-9; confusion matrices sum to the test size; FPR formula; model sizes equal `os.path.getsize`; benchmark sanity (latency > 0, batch-1024 throughput > batch-1). All pass. No macro F1 exceeds 0.99, but the leakage checks were run anyway (`python verify.py --leak`): the shuffled-label control collapses and no single feature reaches 0.99. Top XGBoost importances: Header_Length, Protocol Type, Time_To_Live, Rate, fin_flag_number (`results/rankings_xgb_*.json`). One bug was found and fixed by `verify.py` (binary FPR used the wrong positive class; DECISIONS.md #9).
+`verify.py` checks: split disjointness, sizes and class proportions; no identical feature rows across splits; scaler statistics; exactly one test access per model (two for the four re-scored ids documented in `ERRATA.md`) and model files frozen before it; metrics recomputed from saved predictions to 1e-9; confusion matrices sum to the test size; FPR formula; model sizes equal `os.path.getsize`; benchmark sanity (latency > 0, batch-1024 throughput > batch-1). All pass. No macro F1 exceeds 0.99, but the leakage checks were run anyway (`python verify.py --leak`): the shuffled-label control collapses and no single feature reaches 0.99. Top XGBoost gain importances (`results/rankings_xgb_*.json`, corrected, see `ERRATA.md`): binary Number, Max, syn_flag_number, rst_flag_number, HTTPS; 8-class Number, Protocol Type, Variance, fin_count, SSH. One bug was found and fixed by `verify.py` (binary FPR used the wrong positive class; DECISIONS.md #9).
 
 ## 6. Limitations
 * Docker Desktop on a laptop (i5-12500H, x86, inside a VM) is **not** a Raspberry Pi 4: absolute times will differ. Native pinned-core latencies are on average ~1.2x the Docker ones, so rankings, not absolute numbers, are the takeaway.
@@ -60,7 +60,7 @@ Models with a single seed only: aggressive tree variants, pruned MLPs, the float
 * One split and few seeds: variants are compared on one split; the MLP seed spread is up to ~2 pt.
 * Peak RAM is dominated by the library runtime (TensorFlow ~560 MB in Docker); the TFLite benchmarks load full TensorFlow. A real gateway would use `tflite-runtime` or compiled trees, lowering RAM. RSS growth during prediction was under 0.5 MB, so "peak RAM" mostly measures the runtime, not the model.
 * CPU utilisation is ~100% for every model because the loops are single-threaded and back-to-back; it is not discriminating. Per-prediction CPU cost equals latency.
-* Test-set use: every reported model (including seed models and controls) was scored once. The dynamic-range q8 models were first produced when full-integer conversion failed (a bug in my representative-dataset generator), then kept as `*_q8dyn` and new full-integer models were scored separately (DECISIONS.md #10).
+* Test-set use: every reported model (including seed models and controls) was scored once, except `xgb_binary_mod`, `xgb_binary_agg` and the seed models `xgb_binary_mod_s43`/`_s44`, which were scored twice: once with the variants selected from the broken XGBoost importance ranking and once, after the correction, with the re-selected variants (selection on validation only). The second scoring is the one reported; see `ERRATA.md`. The dynamic-range q8 models were first produced when full-integer conversion failed (a bug in my representative-dataset generator), then kept as `*_q8dyn` and new full-integer models were scored separately (DECISIONS.md #10).
 * `tree_reduction_grid.csv` size and latency are in-process proxies (300 batch-1 calls); official numbers are the Docker benchmark of the selected variants.
 * Pruning used manual masks (not tfmot): one-shot magnitude pruning per layer with 8 fine-tuning epochs.
 * `requirements.txt` pins the package versions used. The `*_q8dyn` models now have a code path in `src/reduce_mlp.py`; the ones in `models/` were created earlier by the fallback.

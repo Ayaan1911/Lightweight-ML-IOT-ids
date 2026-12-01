@@ -50,20 +50,27 @@ def split_checks():
 
 POSTHOC = "POSTHOC_"
 PH_NAME = "POSTHOC_threshold_analysis_binary_baselines"
+RERUN = "RERUN_"  # note line appended to test_access.log after the XGBoost ranking correction (ERRATA.md); not a scoring entry
+RERUN_IDS = ("xgb_binary_mod", "xgb_binary_agg", "xgb_binary_mod_s43", "xgb_binary_mod_s44")  # scored twice; the first entry is superseded
+RERUN_BACKUP, RERUN_SNAP = RES / "_before_xgb_ranking_fix", RES / "optimization" / "rerun_hashes.json"
 
 
 def test_log_checks():
     lg = ROOT / "test_access.log"
     ids = [l.split("\t")[0:2] for l in lg.read_text().splitlines()] if lg.exists() else []
-    ids = [i for i in ids if not i[1].startswith(POSTHOC)]  # POSTHOC_ entries are checked in posthoc_checks(); model-scoring entries keep every check below
+    ids = [i for i in ids if not i[1].startswith((POSTHOC, RERUN))]  # POSTHOC_ / RERUN_ entries are checked in posthoc_checks() / rerun_checks(); model-scoring entries keep every check below
     seen_all = pd.Series([i[1] for i in ids]).value_counts()
-    check("each model scored on test exactly once", (seen_all == 1).all() if len(seen_all) else True, str(seen_all[seen_all > 1].to_dict()))
+    want = {i: 2 if i in RERUN_IDS else 1 for i in seen_all.index}  # only the documented RERUN_IDS may appear twice
+    check("each model scored on test exactly once (RERUN_IDS exactly twice)", seen_all.to_dict() == want, str({i: n for i, n in seen_all.items() if n != want[i]}))
     opt_ids = {Path(f).stem[len("metrics_"):] for f in glob.glob(str(RES / "optimization" / "final" / "metrics_*.json"))}
     seen = seen_all[[i for i in seen_all.index if i not in opt_ids]]  # optimization-phase ids have their own check
     mids = {Path(f).stem[len("metrics_"):] for f in glob.glob(str(RES / "metrics_*.json"))}
     check("metrics files <-> test log", mids == set(seen.index), str(mids ^ set(seen.index)))
     # frozen before test: model file must not be newer than its test-log entry
+    last = {mid: t for t, mid in ids}  # log is chronological; the model must be frozen before its latest entry (a superseded entry cannot be, the model was replaced)
     for t, mid in ids:
+        if t != last[mid]:
+            continue
         mf = [p for p in MOD.glob(f"{mid}.*") if p.suffix != ".json" or p.name.endswith(".meta.json") is False]
         ts = pd.Timestamp(t).timestamp()
         late = [p.name for p in mf if p.stat().st_mtime > ts + 2]
@@ -189,13 +196,16 @@ def optimization_checks():
         return
     # --- no pre-existing artifact changed
     snap = jload(O / "preexisting_hashes.json")
-    bad = [r for r, h in snap["files"].items() if not (ROOT / r).exists() or hashlib.sha256((ROOT / r).read_bytes()).hexdigest() != h]
+    rr = jload(RERUN_SNAP) if RERUN_SNAP.exists() else {"files": {}, "notebook_cell_sources": {}}  # re-snapshot of ONLY the files changed by the documented re-run (ERRATA.md)
+    want_hash = {**snap["files"], **rr["files"]}
+    bad = [r for r, h in want_hash.items() if not (ROOT / r).exists() or hashlib.sha256((ROOT / r).read_bytes()).hexdigest() != h]
     check("no pre-existing result/model/code file changed", not bad, str(bad[:5]))
     lg = (ROOT / "test_access.log").read_text().splitlines()
-    lg = [l for l in lg if not l.split("\t")[1].startswith(POSTHOC)]  # model-scoring entries only
+    lg = [l for l in lg if not l.split("\t")[1].startswith((POSTHOC, RERUN))]  # model-scoring entries only
     check("test_access.log: original 80 lines unchanged (append-only)", lg[:len(snap["test_log_first_lines"])] == snap["test_log_first_lines"])
     cells = json.loads((ROOT / "iot_ids.ipynb").read_text(encoding="utf-8"))["cells"]
-    check("iot_ids.ipynb original cells unchanged", ["".join(c["source"]) for c in cells[:len(snap["notebook_cell_sources"])]] == snap["notebook_cell_sources"])
+    want_cells = {**dict(enumerate(snap["notebook_cell_sources"])), **{int(i): s for i, s in rr["notebook_cell_sources"].items()}}
+    check("iot_ids.ipynb original cells unchanged", ["".join(c["source"]) for c in cells[:len(snap["notebook_cell_sources"])]] == [want_cells[i] for i in range(len(snap["notebook_cell_sources"]))])
     # --- budgets equal across methods
     runs = [jload(f) for f in glob.glob(str(O / "runs" / "*.json"))]
     bud = jload(O / "budgets.json")
@@ -215,8 +225,9 @@ def optimization_checks():
     ids = {Path(f).stem[len("metrics_"):] for f in glob.glob(str(FIN / "metrics_*.json"))}
     cnt = pd.Series([l.split("\t")[1] for l in lg]).value_counts()
     check("final models: each scored exactly once in test_access.log", all(cnt.get(i, 0) == 1 for i in ids), str([i for i in ids if cnt.get(i, 0) != 1][:5]))
-    check("test log has no extra entries beyond final models", len(lg) - 80 == len(ids), f"{len(lg) - 80} vs {len(ids)}")
-    check("test log: exactly 96 final-model scoring entries beyond the original 80", len(lg) - 80 == 96 and len(ids) == 96, f"{len(lg) - 80} / {len(ids)}")
+    extra = len(RERUN_IDS)  # the documented re-scorings (rerun_checks verifies they are exactly RERUN_IDS)
+    check("test log has no extra entries beyond final models and the RERUN_IDS re-scorings", len(lg) - 80 - extra == len(ids), f"{len(lg) - 80 - extra} vs {len(ids)}")
+    check("test log: exactly 96 final-model scoring entries beyond the original 80 (plus the RERUN_IDS re-scorings)", len(lg) - 80 - extra == 96 and len(ids) == 96, f"{len(lg) - 80 - extra} / {len(ids)}")
     last_run = max((Path(f).stat().st_mtime for f in glob.glob(str(O / "runs" / "*.json"))), default=0)
     first_t = min((pd.Timestamp(l.split("\t")[0]).timestamp() for l in lg[80:]), default=1e18)
     check("test scoring started only after all optimizer runs finished", first_t >= last_run - 2)
@@ -267,8 +278,47 @@ def optimization_checks():
             check(f"{r.model_id} bench size matches file", abs(r.size_kb - predictors.size_kb(r.model_id)) < 1e-6)
 
 
+def rerun_checks():
+    """Documented re-run after the XGBoost ranking correction (ERRATA.md): superseded log entries, backup hashes, validation-only re-selection."""
+    import hashlib, re
+    E = ROOT / "ERRATA.md"
+    if not E.exists():
+        return
+    txt = E.read_text(encoding="utf-8"); ent = [l.split("\t") for l in (ROOT / "test_access.log").read_text().splitlines()]
+    sc = [e[1] for e in ent if not e[1].startswith((POSTHOC, RERUN))]; notes = [e for e in ent if e[1].startswith(RERUN)]
+    n = len(RERUN_IDS)
+    check("exactly one RERUN_ note in test_access.log, it is the last line and names ERRATA.md", len(notes) == 1 and ent[-1] == notes[0] and "ERRATA.md" in notes[0][1])
+    check("the last model-scoring log entries are exactly RERUN_IDS, in order", sc[-n:] == list(RERUN_IDS), str(sc[-n:]))
+    check("each RERUN id has exactly one earlier (superseded) entry", all(sc[:-n].count(i) == 1 for i in RERUN_IDS))
+    check("no other model id has more than one log entry", len(sc) - len(set(sc)) == n, f"{len(sc) - len(set(sc))} duplicates")
+    # old files: backup folder holds exactly the files listed in ERRATA.md, with the listed SHA-256
+    listed = {p: h for h, p in re.findall(r"^([0-9a-f]{64})  (\S+)$", txt, re.M)}
+    have = {p.relative_to(RERUN_BACKUP).as_posix() for p in RERUN_BACKUP.rglob("*") if p.is_file()} if RERUN_BACKUP.exists() else set()
+    check("results/_before_xgb_ranking_fix holds exactly the files listed in ERRATA.md", bool(listed) and have == set(listed), str(sorted(have ^ set(listed))[:5]))
+    bad = [p for p in listed if p in have and hashlib.sha256((RERUN_BACKUP / p).read_bytes()).hexdigest() != listed[p]]
+    check("backup file SHA-256 equal the hashes listed in ERRATA.md", not bad, str(bad[:5]))
+    # re-snapshot covers only files that were in the original snapshot and are listed as changed in ERRATA.md
+    if (RES / "optimization" / "preexisting_hashes.json").exists():
+        rr = jload(RERUN_SNAP) if RERUN_SNAP.exists() else {"files": {}}
+        changed = set(re.findall(r"^- `([^`]+)`$", txt.split("## Files changed")[-1].split("## Old files")[0], re.M))
+        check("RERUN re-snapshot only re-hashes files of the original snapshot that ERRATA.md lists as changed",
+              bool(rr["files"]) and set(rr["files"]) <= set(jload(RES / "optimization" / "preexisting_hashes.json")["files"]) and set(rr["files"]) <= changed)
+    # selection recomputed from the grid with VALIDATION macro F1 only (no metrics_*.json, no test data)
+    g = pd.read_csv(RES / "tree_reduction_grid.csv"); g = g[(g.model == "xgb") & (g.task == "binary")]
+    abl = (g.depth == 20) & (g.n_est == 100)
+    win = g[abl].groupby("rank").val_macro_f1.mean().idxmax()
+    check("xgb binary: every full-grid row uses the ablation-winning ranking", (g[~abl]["rank"] == win).all(), f"winner {win}")
+    base = jload(RES / "baseline_config.json")["xgb_binary"]["val_macro_f1"]; sel = jload(RES / "tree_selected_variants.json")
+    for tag, tol in (("mod", 0.01), ("agg", 0.03)):
+        r = g[g.val_macro_f1 >= base - tol].sort_values(["size_kb", "lat_ms"]).iloc[0]; s = sel[f"xgb_binary_{tag}"]
+        check(f"xgb_binary_{tag}: selection recomputed from validation macro F1 equals tree_selected_variants",
+              (str(r.k), r["rank"], float(r.depth), int(r.n_est), float(r.val_macro_f1)) == (str(s["k"]), s["rank"], float(s["depth"]), int(s["n_est"]), float(s["val_macro_f1"])))
+    cols = predictors.meta("xgb_binary_mod")["cols"]
+    check("seed models xgb_binary_mod_s43/s44 use the current moderate variant's columns", all(predictors.meta(f"xgb_binary_mod_s{s}")["cols"] == cols for s in (43, 44)))
+
+
 if __name__ == "__main__":
     optimization_checks()
-    split_checks(); test_log_checks(); posthoc_checks(); metric_checks(); model_size_checks(); notebook_checks(); leak_checks("--leak" in sys.argv)
+    split_checks(); test_log_checks(); posthoc_checks(); rerun_checks(); metric_checks(); model_size_checks(); notebook_checks(); leak_checks("--leak" in sys.argv)
     print(f"verify: {PASSES} passed, {len(FAILS)} failed")
     sys.exit(1 if FAILS else 0)

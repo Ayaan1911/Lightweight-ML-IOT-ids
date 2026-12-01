@@ -175,3 +175,8 @@
 2026-11-15T22:24:05	xgb_multi_pso_s44
 2026-11-15T22:24:23	xgb_multi_random_s44
 2026-11-21T07:00:23	POSTHOC_threshold_analysis_binary_baselines (stored test scores; operating-point analysis; thresholds chosen on validation only, no selection on test)
+2026-12-01T03:25:34	xgb_binary_mod
+2026-12-01T03:25:36	xgb_binary_agg
+2026-12-01T03:44:51	xgb_binary_mod_s43
+2026-12-01T03:44:53	xgb_binary_mod_s44
+2026-12-01T03:45:56	RERUN_xgb_ranking_correction (XGBoost importance ranking corrected; xgb_binary_mod and xgb_binary_agg re-selected on validation only and rescored on test; their earlier entries of 2026-11-10T20:52:11 are superseded; seed models xgb_binary_mod_s43 and xgb_binary_mod_s44 retrained and rescored, earlier entries superseded; no selection used test results; see ERRATA.md)

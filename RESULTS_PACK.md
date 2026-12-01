@@ -1,6 +1,6 @@
 # RESULTS PACK
 
-All numbers are copied from existing files in `results/`, `results/optimization/` and `diagnostics/` (CSV text copied verbatim; JSON floats printed with Python's shortest round-trip repr, i.e. the same digits as in the file). Nothing was re-run. `NOT FOUND` = not present in the files; `n/a` = not defined (explained in the note). Test-set values come from `results/metrics_<id>.json` and `results/optimization/optimization_metrics.csv`; benchmark values from the Docker runs (`--cpus=1 --memory=1g`).
+All numbers are copied from existing files in `results/`, `results/optimization/` and `diagnostics/` (CSV text copied verbatim; JSON floats printed with Python's shortest round-trip repr, i.e. the same digits as in the file). Nothing was re-run, with one documented exception: after the XGBoost ranking correction (`ERRATA.md`) the rows of `xgb_binary_mod` and `xgb_binary_agg` in sections 1, 2, 4a and 8 were replaced with the re-run values; the superseded values are in `results/_before_xgb_ranking_fix/`. `NOT FOUND` = not present in the files; `n/a` = not defined (explained in the note). Test-set values come from `results/metrics_<id>.json` and `results/optimization/optimization_metrics.csv`; benchmark values from the Docker runs (`--cpus=1 --memory=1g`).
 
 ## 1. Phase 1 test results (40 ids)
 
@@ -43,8 +43,8 @@ Source: `results/metrics_<id>.json`; change = `d_macro_f1` in `results/reduced_v
 | rf_multi_agg | multi | 0.8179079042147613 | 0.738663556540291 | 0.7170354847157044 | 0.7245631168541995 | 0.03724778012411541 | -0.0157985788790469 |
 | rf_multi_mod | multi | 0.8217027706038406 | 0.7502485249936297 | 0.7277541073199089 | 0.7350725183341358 | 0.03575163279878426 | -0.005289177399110612 |
 | xgb_binary | binary | 0.9817899119801824 | 0.8481308088747042 | 0.7952806076394505 | 0.8193801961444697 | 0.402316844082655 | 0.0 |
-| xgb_binary_agg | binary | 0.980217502064337 | 0.846194509629638 | 0.7491683996943312 | 0.7892328676882194 | 0.49561678146524735 | -0.030147328456250233 |
-| xgb_binary_mod | binary | 0.9815351640049895 | 0.8510495796582362 | 0.7814673497904917 | 0.8121633552517384 | 0.43049467752035064 | -0.007216840892731224 |
+| xgb_binary_agg | binary | 0.9802438553031501 | 0.8433936487188844 | 0.7551109130159521 | 0.7922884547847098 | 0.4834063869755792 | -0.02709174135975989 |
+| xgb_binary_mod | binary | 0.9813858289850489 | 0.8474562976983315 | 0.7838229191664525 | 0.8122055272044835 | 0.4254852849092048 | -0.007174668939986195 |
 | xgb_multi | multi | 0.8561991602101232 | 0.7829426488967153 | 0.7394397230168428 | 0.7553974486466988 | 0.03430097730557864 | 0.0 |
 | xgb_multi_agg | multi | 0.842469122788524 | 0.7802769314185392 | 0.7060378279509105 | 0.7267499345234985 | 0.04010001662730312 | -0.028647514123200324 |
 | xgb_multi_mod | multi | 0.8505859203429434 | 0.7821718351410442 | 0.7270928154991726 | 0.7452767736908372 | 0.03642375660194204 | -0.010120674955861553 |
@@ -90,8 +90,8 @@ Source: `results/benchmark_docker.csv` (one run per model, 1 CPU, 1 GB, 1 thread
 | rf_multi_agg | multi | 141547.2119140625 | 0.643402 | 0.7655253 | 409.16015625 | 235647.8422675018 | 100.0262662353176 | no | n/a | n/a | n/a |
 | rf_multi_mod | multi | 353019.4150390625 | 1.3218809999999999 | 1.5776374499999999 | 822.89453125 | 85555.61394828318 | 100.00306574504427 | no | n/a | n/a | n/a |
 | xgb_binary | binary | 5490.205078125 | 0.541738 | 0.6481956499999999 | 206.2265625 | 157083.04155204623 | 100.01580403167031 | no | 1.0 | 1.0 | 1.0 |
-| xgb_binary_agg | binary | 198.4765625 | 0.109936 | 0.17900284999999996 | 148.47265625 | 1911371.352871767 | 99.70705114519762 | no | 0.03615102890979496 | 0.20293204464150566 | 12.167903893295023 |
-| xgb_binary_mod | binary | 784.09765625 | 0.143352 | 0.21807594999999994 | 155.6484375 | 657200.5822451056 | 100.05185894083834 | no | 0.14281755327758774 | 0.2646149983940576 | 4.183778056190462 |
+| xgb_binary_agg | binary | 212.634765625 | 0.11292250000000001 | 0.19468319999999992 | 147.85546875 | 1790450.8175591836 | 100.10197618873487 | no | 0.03872984025172671 | 0.20844485710804853 | 11.398116562225812 |
+| xgb_binary_mod | binary | 775.6845703125 | 0.1238265 | 0.22254429999999994 | 154.93359375 | 689057.4430515146 | 100.136637935936 | no | 0.14128517227946788 | 0.22857266796864903 | 4.386580729805958 |
 | xgb_multi | multi | 43513.8564453125 | 4.0193639999999995 | 5.470363 | 642.890625 | 19740.71876802837 | 99.99791564416898 | no | 1.0 | 1.0 | 1.0 |
 | xgb_multi_agg | multi | 3211.0439453125 | 0.3252405 | 0.43270954999999983 | 181.40234375 | 178866.41225695523 | 99.89877003745902 | no | 0.07379359605481273 | 0.08091839903029435 | 9.060785190184832 |
 | xgb_multi_mod | multi | 11819.3486328125 | 0.959413 | 1.2101218999999994 | 279.30078125 | 119396.63402916657 | 100.05152401679294 | no | 0.2716226415754913 | 0.23869771436476023 | 6.048241476523069 |
@@ -165,7 +165,7 @@ The metrics files store no per-class F1 for the binary task and no file contains
 | binary | xgb | 3 | [0.8194, 0.8194, 0.8194] | 0.8193801961444697 | 0.0 |
 | binary | dt_mod | 3 | [0.7758, 0.7758, 0.7758] | 0.7758204816133011 | 1.3597399555105182e-16 |
 | binary | rf_mod | 3 | [0.7914, 0.7939, 0.7941] | 0.7931143302066249 | 0.0014931928063556454 |
-| binary | xgb_mod | 3 | [0.8122, 0.8122, 0.8122] | 0.8121633552517386 | 1.3597399555105182e-16 |
+| binary | xgb_mod | 3 | [0.8122, 0.8122, 0.8122] | 0.8122055272044836 | 1.3597399555105182e-16 |
 | binary | mlp | 3 | [0.78, 0.7625, 0.7839] | 0.7754597312040531 | 0.011407448063047202 |
 | binary | mlp_q8(chosen) | 3 | [0.7942, 0.7823, 0.7943] | 0.7902942606020846 | 0.00690752301233803 |
 | binary | mlp_dist | 3 | [0.7813, 0.772, 0.7767] | 0.7766840637109853 | 0.004669131830143578 |
@@ -880,9 +880,9 @@ Count: 89 figure files in total; image files under `results/`: 0.
 
 | abstract value | value in the files | verdict |
 |---|---|---|
-| XGBoost binary moderate size ratio 0.14 | size_kb_ratio = 0.14281755327758774 (Docker; `reduced_vs_original_docker.csv`) | confirmed |
-| XGBoost binary moderate latency ratio 0.27 | lat_median_ms_ratio = 0.2646149983940576 (Docker); native: 0.24051017309444278 | NOT confirmed at two decimals: the file gives 0.2646 (rounds to 0.26, not 0.27). The value 0.27x is the one written in `REPORT.md` section 3 (xgb_binary_mod / agg: 0.27x / 0.20x); no benchmark file in `results/` reproduces it. |
-| XGBoost binary moderate macro F1 loss 0.7 points | d_macro_f1 = -0.007216840892731224 (test; xgb_binary_mod macro F1 0.8121633552517384) | confirmed |
+| XGBoost binary moderate size ratio 0.14 | size_kb_ratio = 0.14128517227946788 (Docker; `reduced_vs_original_docker.csv`; re-run variant, k=20 `imp`) | confirmed at two decimals (0.141) |
+| XGBoost binary moderate latency ratio 0.27 | lat_median_ms_ratio = 0.22857266796864903 (Docker); native: 0.30230792590343153 | NOT confirmed: the re-run variant gives 0.2286 (0.229 at three decimals, 0.23 at two). The abstract value 0.27 came from the superseded variant and must be changed to 0.23 (see `results/table_x_xgb_binary_new.md`). |
+| XGBoost binary moderate macro F1 loss 0.7 points | d_macro_f1 = -0.007174668939986195 (test; xgb_binary_mod macro F1 0.8122055272044835) | confirmed (0.717 points) |
 | Baseline FPR above 0.40 (binary) | test FPR: dt_binary 0.4211020663744521, rf_binary 0.46994364433312463, xgb_binary 0.402316844082655, mlp_binary 0.509079524107702 | confirmed for all four |
 
 Notes: FPR is the test FPR with attack as the positive class. The validation diagnostic (section 6.6) gives the binary baseline FPR on validation. Other abstract numbers were not supplied and are not checked.

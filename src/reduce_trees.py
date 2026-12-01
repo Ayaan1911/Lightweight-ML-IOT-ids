@@ -34,9 +34,14 @@ def rankings(name, task):
     mid = f"{name}_{task}"
     if name == "xgb":
         b = xgb.Booster(); b.load_model(MOD / f"{mid}.json")
-        g = b.get_score(importance_type="gain"); imp = np.array([g.get(f"f{i}", 0.0) for i in range(Xtr.shape[1])])
+        # the booster was trained on a named DataFrame, so get_score keys are feature names (not f0..fN)
+        names = list(data.load("train", task)[0].columns)
+        assert list(b.feature_names) == names, "booster feature names differ from the data column order"
+        g = b.get_score(importance_type="gain"); imp = np.array([g.get(n, 0.0) for n in names])
     else:
         imp = joblib.load(MOD / f"{mid}.joblib").feature_importances_
+    assert np.any(imp > 0), f"{mid}: all importance scores are zero"
+    assert np.argsort(-imp).tolist() != list(range(len(imp))), f"{mid}: importance order is 0..{len(imp) - 1}"
     out = {"mi": np.argsort(-mi).tolist(), "imp": np.argsort(-imp).tolist(), "mi_score": mi.tolist(), "imp_score": imp.tolist()}
     jdump(out, p)
     return out

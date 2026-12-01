@@ -5,6 +5,7 @@ Mohammad Ayaan (1MS24CY036) and Snehal Parasar (1MS24CY060), M. S. Ramaiah Insti
 - Four model families (Decision Tree, Random Forest, XGBoost, MLP) on CICIoT2023, binary and 8-class, with model-reduction methods compared against each original.
 - Hyperparameter and feature-subset search with GA, PSO and ACO, using random search as the control.
 - Every model benchmarked in Docker with 1 CPU and 1 GB of memory.
+- **Errata:** the XGBoost importance ranking was corrected after the first run, which changed the binary XGBoost reductions and caused a documented second test-split scoring of four models; see [ERRATA.md](ERRATA.md).
 
 ## Repository layout
 
